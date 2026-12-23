@@ -68,17 +68,21 @@ def build_trend_figure(monthly_df: pd.DataFrame, hourly_df: pd.DataFrame, peaks_
     fig.patch.set_facecolor("white")
 
     # 上圖：2025 年逐月平均折線
-    x_m = monthly_df.index.astype(str)
+    raw_x_m = monthly_df.index.astype(str)
+    x_m = raw_x_m.str.removeprefix("2025-")
+    # 若想改成「01月～12月」，可改用下面這行：
+    # x_m = [f"{s.removeprefix('2025-')}月" for s in raw_x_m]
+
     y_m = monthly_df["平均數"]
     ax1.plot(x_m, y_m, marker="o", linewidth=2, color="#1f77b4", label="月平均 PM2.5")
     for x, y in zip(x_m, y_m):
         if pd.notna(y):
             ax1.annotate(f"{y:.1f}", (x, y), textcoords="offset points", xytext=(0, 7), ha="center", fontsize=8)
     ax1.set_title("2025年逐月 PM2.5 平均趨勢", fontsize=12, fontweight="bold", pad=12)
-    ax1.set_xlabel("年月")
+    ax1.set_xlabel("月份")
     ax1.set_ylabel("PM2.5\n平均數", rotation=0, labelpad=30, va="center", ha="right")
     ax1.grid(True, linestyle="--", alpha=0.35)
-    ax1.tick_params(axis="x", rotation=30)
+    ax1.tick_params(axis="x", rotation=0)
 
     # 下圖：2025 年全天時段日變化折線
     x_h = hourly_df.index.astype(str)
