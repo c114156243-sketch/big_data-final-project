@@ -1,4 +1,6 @@
 from pathlib import Path
+import os
+import matplotlib.pyplot as plt
 import pandas as pd
 from scipy import stats
 
@@ -8,6 +10,7 @@ COUNTY_MAP = {
     "New Taipei City": "新北市",
     "Keelung City": "基隆市",
     "Taoyuan City": "桃園市",
+    "Taoyuan County": "桃園市",
     "Hsinchu City": "新竹市",
     "Hsinchu County": "新竹縣",
     "Miaoli County": "苗栗縣",
@@ -33,7 +36,13 @@ COUNTY_MAP = {
 # ==========================================
 files = sorted(Path(".").glob("*.csv"))
 # 【易錯點 1】排除自己產出的摘要檔與清洗檔，否則重跑時會「自己吃自己」造成重複累加或欄位錯亂
-files = [f for f in files if not f.name.startswith("summary_") and f.name != "pm25_clean.csv"]
+files = [
+    f
+    for f in files
+    if not f.name.startswith("summary_")
+    and not f.name.startswith("trend_")
+    and f.name != "pm25_clean.csv"
+]
 
 dfs = []
 for f in files:
@@ -160,3 +169,118 @@ print(f"Period: H={kw_period_stat:.2f}, p={kw_period_p:.4g}")
 print("\n=== 縣市均值與變異數 Top 5 ===")
 print(summary_county[["資料筆數", "平均數", "樣本變異數", "變異係數"]].head())
 
+# ==========================================
+# 6. 分組比較長條圖（靜態輸出 / 可內嵌）
+# ==========================================
+def setup_chinese_font():
+    for font_name in ("Microsoft JhengHei", "Noto Sans TC", "PingFang TC", "Arial Unicode MS"):
+        try:
+            plt.rcParams["font.sans-serif"] = [font_name]
+            plt.rcParams["axes.unicode_minus"] = False
+            return
+        except Exception:
+            continue
+
+
+def _add_bar_labels(ax, values, horizontal=False, fmt="{:.2f}"):
+    max_val = max(values) if len(values) else 1.0
+    for idx, val in enumerate(values):
+        if pd.isna(val):
+            continue
+        if horizontal:
+            ax.text(
+                val + max_val * 0.012,
+                idx,
+                fmt.format(val),
+                va="center",
+                ha="left",
+                fontsize=8.5,
+                color="#222222",
+            )
+        else:
+            ax.text(
+                idx,
+                val + max_val * 0.015,
+                fmt.format(val),
+                va="bottom",
+                ha="center",
+                fontsize=8.5,
+                color="#222222",
+            )
+
+
+def build_group_bar_figure(
+    county_df: pd.DataFrame,
+    season_df: pd.DataFrame,
+    daytype_df: pd.DataFrame,
+    period_df: pd.DataFrame,
+) -> plt.Figure:
+    """建立分組比較長條圖（22 縣市橫向排行 + 季節/平假日/時段對照）。"""
+    setup_chinese_font()
+
+    fig = plt.figure(figsize=(14, 8.5), dpi=150)
+    fig.patch.set_facecolor("white")
+    gs = fig.add_gridspec(3, 2, width_ratios=[1.35, 1.0], wspace=0.28, hspace=0.45)
+
+    # 左側：22 縣市平均 PM2.5 橫向長條圖（高到低）
+    ax_county = fig.add_subplot(gs[:, 0])
+    county_sorted = county_df.sort_values("平均數", ascending=True)
+    y_labels = county_sorted.index.astype(str)
+    y_vals = county_sorted["平均數"].astype(float)
+    ax_county.barh(y_labels, y_vals, color="#2b6cb0", height=0.72)
+    ax_county.set_title("2025年各縣市 PM2.5 平均濃度排行", fontsize=12, fontweight="bold", pad=10)
+    ax_county.set_xlabel("PM2.5 平均數")
+    ax_county.set_ylabel("縣市", rotation=0, labelpad=24, va="center", ha="right")
+    ax_county.set_xlim(0, float(y_vals.max()) * 1.14 if len(y_vals) else 1)
+    ax_county.grid(axis="x", linestyle="--", alpha=0.35)
+    _add_bar_labels(ax_county, y_vals.tolist(), horizontal=True)
+
+    # 右上：季節比較
+    ax_season = fig.add_subplot(gs[0, 1])
+    season_order = [s for s in ("冬", "春", "夏", "秋") if s in season_df.index]
+    s_df = season_df.reindex(season_order)
+    ax_season.bar(s_df.index.astype(str), s_df["平均數"], color="#3182ce", width=0.55)
+    ax_season.set_title("季節平均 PM2.5", fontsize=11, fontweight="bold")
+    ax_season.set_ylabel("平均數", rotation=0, labelpad=24, va="center", ha="right")
+    ax_season.set_ylim(0, float(s_df["平均數"].max()) * 1.22 if len(s_df) else 1)
+    ax_season.grid(axis="y", linestyle="--", alpha=0.35)
+    _add_bar_labels(ax_season, s_df["平均數"].tolist(), horizontal=False)
+
+    # 右中：平假日比較
+    ax_day = fig.add_subplot(gs[1, 1])
+    day_order = [d for d in ("平日", "假日") if d in daytype_df.index]
+    d_df = daytype_df.reindex(day_order)
+    ax_day.bar(d_df.index.astype(str), d_df["平均數"], color=["#dd6b20", "#38a169"][: len(d_df)], width=0.48)
+    ax_day.set_title("平假日平均 PM2.5", fontsize=11, fontweight="bold")
+    ax_day.set_ylabel("平均數", rotation=0, labelpad=24, va="center", ha="right")
+    ax_day.set_ylim(0, float(d_df["平均數"].max()) * 1.22 if len(d_df) else 1)
+    ax_day.grid(axis="y", linestyle="--", alpha=0.35)
+    _add_bar_labels(ax_day, d_df["平均數"].tolist(), horizontal=False)
+
+    # 右下：四時段比較
+    ax_period = fig.add_subplot(gs[2, 1])
+    period_order = [p for p in ("深夜(0-5)", "上午(6-11)", "下午(12-17)", "晚間(18-23)") if p in period_df.index]
+    p_df = period_df.reindex(period_order)
+    ax_period.bar(p_df.index.astype(str), p_df["平均數"], color="#805ad5", width=0.55)
+    ax_period.set_title("時段平均 PM2.5", fontsize=11, fontweight="bold")
+    ax_period.set_ylabel("平均數", rotation=0, labelpad=24, va="center", ha="right")
+    ax_period.set_ylim(0, float(p_df["平均數"].max()) * 1.22 if len(p_df) else 1)
+    ax_period.grid(axis="y", linestyle="--", alpha=0.35)
+    _add_bar_labels(ax_period, p_df["平均數"].tolist(), horizontal=False)
+
+    fig.subplots_adjust(left=0.11, right=0.98, top=0.93, bottom=0.08)
+    return fig
+
+
+def save_group_bar_figure(output_path: str = "group_bar.png", open_after: bool = False) -> Path:
+    fig = build_group_bar_figure(summary_county, summary_season, summary_daytype, summary_period)
+    out = Path(output_path)
+    fig.savefig(out, dpi=150, bbox_inches="tight", pad_inches=0.15)
+    plt.close(fig)
+    if open_after and os.name == "nt":
+        os.startfile(out)
+    return out
+
+
+if __name__ == "__main__":
+    save_group_bar_figure("group_bar.png", open_after=True)
