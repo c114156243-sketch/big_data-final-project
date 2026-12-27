@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>2025 臺北 7 站 PM2.5 互動儀表板</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #111827;
+    --panel: #0f172a;
+    --border: #1f2937;
+    --text: #e5e7eb;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --amber: #f59e0b;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #eab308;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 16px;
+    overflow-x: hidden;
+  }
+  .topbar {
+    max-width: 1440px;
+    margin: 0 auto 14px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .topbar h1 { margin: 0; font-size: 20px; }
+  .topbar .sub { color: var(--muted); font-size: 12px; }
+  .grid-2x2 {
+    max-width: 1440px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+  @media (max-width: 1080px) {
+    .grid-2x2 { grid-template-columns: 1fr; }
+  }
+  .quad {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 540px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .q-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    min-width: 0;
+  }
+  .q-title { font-size: 15px; font-weight: 700; }
+  .q-tag { color: var(--muted); font-size: 12px; }
+  .q1-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+  }
+  .q1-mini-stack { display: grid; grid-template-rows: repeat(3, 1fr); gap: 8px; min-width: 0; }
+  .q2-body { display: grid; grid-template-rows: 1fr 1fr; gap: 10px; flex: 1; min-width: 0; }
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .kpi {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 10px;
+    min-width: 0;
+  }
+  .kpi .k-label { font-size: 11px; color: var(--muted); }
+  .kpi .k-val { font-size: 17px; font-weight: 700; margin-top: 2px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  button, select {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  button.active { background: #2563eb; border-color: #60a5fa; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+  }
+  svg { width: 100%; height: auto; display: block; }
+  .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    min-width: 0;
+  }
+  @media (max-width: 640px) {
+    .cal-grid { grid-template-columns: minmax(0, 1fr); }
+  }
+  .month-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .month-title { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .days-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    min-width: 0;
+  }
+  .days-grid > div {
+    min-width: 0;
+    overflow: hidden;
+  }
+  .day-cell {
+    aspect-ratio: 1 / 1;
+    border-radius: 3px;
+    font-size: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #0b1120;
+    font-weight: 700;
+  }
+  .day-empty { background: transparent; cursor: default; }
+  .c-green { background: #22c55e; }
+  .c-yellow { background: #eab308; }
+  .c-red { background: #ef4444; color: #fff; }
+  #tip {
+    display: none;
+    position: fixed;
+    pointer-events: none;
+    background: #020617;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 12px;
+    z-index: 99;
+  }
+  #modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.65);
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal-box {
+    background: var(--card);
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 18px;
+    min-width: 300px;
+    max-width: 440px;
+  }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div>
+    <h1>2025 臺北 7 站 PM2.5 × 氣象分析儀表板</h1>
+    <div class="sub">口徑說明：左上／右上為全國與時段背景對照；左下／右下為臺北 7 站 365 日均與氣象站 466920 對齊（門檻：黃 15、紅 35 µg/m³）</div>
+  </div>
+</div>
+
+<main class="grid-2x2">
+  <section class="quad">
+    <div class="q-head">
+      <div class="q-title">1. 全國定位與背景對照</div>
+      <div class="q-tag">22 縣市排行・季節／平假日／時段</div>
+    </div>
+    <div class="q1-body">
+      <div class="panel" id="q1-counties"></div>
+      <div class="q1-mini-stack">
+        <div class="panel" id="q1-season"></div>
+        <div class="panel" id="q1-dow"></div>
+        <div class="panel" id="q1-period"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="quad">
+    <div class="q-head">
+      <div class="q-title">2. 週期與日內變化</div>
+      <div class="q-tag">逐月趨勢（6 月最低）・24hr 尖峰（09–11 時）</div>
+    </div>
+    <div class="q2-body">
+      <div class="panel" id="q2-monthly"></div>
+      <div class="panel" id="q2-hourly"></div>
+    </div>
+  </section>
+
+  <section class="quad">
+    <div class="q-head">
+      <div class="q-title">3. 臺北天氣型態分群</div>
+      <div class="q-tag">KPI 摘要・橫向箱形圖</div>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="k-label">有效天數</div><div class="k-val" id="kpi-days">365 天</div></div>
+      <div class="kpi"><div class="k-label">臺北年均</div><div class="k-val" id="kpi-avg">11.0 µg/m³</div></div>
+      <div class="kpi"><div class="k-label">紅燈天數 (&gt;35)</div><div class="k-val" id="kpi-red">1 天</div></div>
+      <div class="kpi"><div class="k-label">無雨＋低風</div><div class="k-val" id="kpi-stagnant">88 天</div></div>
+    </div>
+    <div class="panel" id="q3-boxplot"></div>
+  </section>
+
+  <section class="quad">
+    <div class="q-head">
+      <div class="q-title">4. 臺北 365 天互動與深潛</div>
+      <div class="tabs">
+        <button class="active" data-tab="cal" onclick="switchTab('cal')">12 月日曆</button>
+        <button data-tab="maacf" onclick="switchTab('maacf')">MA / ACF</button>
+        <button data-tab="scatter" onclick="switchTab('scatter')">動態散佈圖</button>
+      </div>
+    </div>
+    <div id="ctrl-maacf" class="tabs" style="display:none; align-items:center;">
+      <button id="btn-ma3" class="active" onclick="toggleLine('ma3')">MA3</button>
+      <button id="btn-ma7" class="active" onclick="toggleLine('ma7')">MA7</button>
+      <button id="btn-play" onclick="togglePlay()">播放時間軸</button>
+      <label class="q-tag">Lag 上限：
+        <select id="max-lag" onchange="renderMaAcf()">
+          <option value="7" selected>1–7 天</option>
+          <option value="14">1–14 天</option>
+          <option value="21">1–21 天</option>
+        </select>
+      </label>
+      <span id="acf-summary" class="q-tag"></span>
+    </div>
+    <div id="ctrl-scatter" class="tabs" style="display:none; align-items:center;">
+      <label class="q-tag">X 軸：
+        <select id="x-key" onchange="renderScatter()">
+          <option value="wind_lag1" selected>前一日風速 (wind_lag1)</option>
+          <option value="wind_mean">當日風速 (wind_mean)</option>
+          <option value="ma7_pm25">PM2.5 MA7</option>
+          <option value="temp_mean">日均氣溫</option>
+          <option value="rh_mean">平均濕度</option>
+        </select>
+      </label>
+      <label class="q-tag">型態：
+        <select id="regime-filter" onchange="renderScatter()">
+          <option value="all" selected>全部</option>
+          <option value="stagnant">無雨+低風/悶滯</option>
+          <option value="windy">無雨+一般/強風</option>
+          <option value="rain">有雨</option>
+        </select>
+      </label>
+    </div>
+    <div class="panel" id="q4-body"></div>
+  </section>
+</main>
+
+<div id="tip"></div>
+<div id="modal" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box" id="modal-content"></div>
+</div>
+
+<script src="./full_view.js"></script>
+</body>
+</html>
