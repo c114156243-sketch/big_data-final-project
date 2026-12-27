@@ -1,0 +1,12 @@
+<!-- 放在 <section class="stats" id="stats"></section> 之後 -->
+<section class="analytics" style="display:grid;grid-template-columns:minmax(320px,1.4fr) 1fr;gap:14px;margin-bottom:18px;">
+  <div class="stat-card">
+    <div class="stat-label">不同天氣型態的 PM2.5 日均分佈（箱形圖：min / Q1 / 中位數 / Q3 / max）</div>
+    <div id="boxplot" style="margin-top:8px;"></div>
+  </div>
+  <div class="stat-card" style="display:flex;flex-direction:column;justify-content:center;gap:8px;font-size:14px;">
+    <div class="stat-label">解讀重點</div>
+    <div>主口徑採日均（<code>pm25_mean</code>、<code>temp_mean</code>、<code>wind_mean</code>）與日總雨量（<code>rain_sum</code>）。</div>
+    <div>若「無雨＋低風」的中位數與 Q3 高於「有雨」，代表低風速悶滯確實推升累積；全年僅 2025-02-17 達紅燈（&gt;35），宜搭配個案彈窗看尖峰與分站落差。</div>
+  </div>
+</section>
