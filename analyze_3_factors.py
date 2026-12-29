@@ -3,7 +3,10 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-BASE_DIR = Path(r"C:\Users\user\Desktop\big_data")
+try:
+    BASE_DIR = Path(__file__).resolve().parent
+except NameError:  # 在 Interactive 視窗執行時沒有 __file__
+    BASE_DIR = Path.cwd()
 CSV_PATH = BASE_DIR / "taipei_7stations_daily_2025.csv"
 
 df = pd.read_csv(CSV_PATH)
