@@ -34,7 +34,7 @@ COUNTY_MAP = {
 # ==========================================
 # 1. 讀取 2025 全年 CSV
 # ==========================================
-files = sorted(Path(".").glob("*.csv"))
+files = sorted(Path(".").glob("2025_[0-9][0-9].csv"))  # 只讀 12 個月的原始檔，避免誤讀氣象或摘要 CSV
 # 【易錯點 1】排除自己產出的摘要檔與清洗檔，否則重跑時會「自己吃自己」造成重複累加或欄位錯亂
 files = [
     f
@@ -66,6 +66,8 @@ df.columns = [c.strip().lower() for c in df.columns]
 # 統一測站與縣市字串格式，並將縣市英文轉為中文
 df["site"] = df["site"].astype(str).str.strip()
 df["county"] = df["county"].astype(str).str.strip().replace(COUNTY_MAP)
+# 12 月檔案同時有中文與英文站名（數值相同），只保留中文站名列，避免重複計算
+df = df[~df["site"].str.isascii()].copy()
 
 # 【易錯點 3】日期時間與數值先轉型再過濾：errors="coerce" 會把無法解析的字串轉成 NaT/NaN，不會直接炸掉
 df["dt"] = pd.to_datetime(df["datacreationdate"], errors="coerce")
